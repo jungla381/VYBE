@@ -80,9 +80,12 @@ public:
     void applyProcessing(juce::AudioBuffer<float>& b,bool bypass){
         juce::ScopedNoDenormals nd;
         auto p=settings();if(bypass)p.bypass=true;
+        const int mainChannels=getChannelCountOfBus(true,0);
+        if(mainChannels<1||mainChannels>b.getNumChannels())return;
         auto main=getBusBuffer(b,true,0);
         float* m[2]{};const float* sc[2]{};
         int ch=std::min(main.getNumChannels(),2),sch=std::min(getChannelCountOfBus(true,1),2);
+        if(mainChannels+getChannelCountOfBus(true,1)>b.getNumChannels())sch=0;
         for(int c=0;c<ch;++c)m[c]=main.getWritePointer(c);
         if(sch>0){auto side=getBusBuffer(b,true,1);for(int c=0;c<sch;++c)sc[c]=side.getReadPointer(c);}
         engine.process(m,ch,b.getNumSamples(),sc,sch,p);
@@ -174,7 +177,6 @@ class KnockEditor final:public juce::AudioProcessorEditor,private juce::Timer{
     std::array<std::unique_ptr<APVTS::ButtonAttachment>,4> buttons;
 public:
     explicit KnockEditor(KnockProcessor& p):AudioProcessorEditor(p),proc(p),graph(p){
-        setResizable(true,true);setResizeLimits(720,520,1320,900);
         addAndMakeVisible(graph);const char* names[]={"THRESHOLD","RATIO","ATTACK","RELEASE","KNEE","MAKEUP","INPUT","OUTPUT","MIX","LOOKAHEAD","SC HP","STEREO LINK","SATURATION"};
         const char* units[]={" dB",":1"," ms"," ms"," dB"," dB"," dB"," dB"," %"," ms"," Hz"," %"," %"};
         for(int i=0;i<13;++i){knobs[(size_t)i]=std::make_unique<Knob>(p.state,i,names[i],units[i]);addAndMakeVisible(*knobs[(size_t)i]);}
@@ -193,7 +195,7 @@ public:
         a.onClick=[this]{if(!currentA){savedB=proc.state.copyState();proc.state.replaceState(savedA.createCopy());currentA=true;updateAB();}};
         b.onClick=[this]{if(currentA){savedA=proc.state.copyState();proc.state.replaceState(savedB.createCopy());currentA=false;updateAB();}};
         copyA.onClick=[this]{if(currentA){savedA=proc.state.copyState();savedB=savedA.createCopy();}else{savedB=proc.state.copyState();savedA=savedB.createCopy();}};
-        updateAB();setSize(920,620);startTimerHz(15);
+        updateAB();setResizable(true,true);setResizeLimits(720,520,1320,900);setSize(920,620);startTimerHz(15);
     }
     ~KnockEditor() override{stopTimer();}
     void updateAB(){a.setColour(juce::TextButton::buttonColourId,currentA?teal.withAlpha(.55f):panel);b.setColour(juce::TextButton::buttonColourId,!currentA?teal.withAlpha(.55f):panel);copyA.setButtonText(currentA?"COPY A→B":"COPY B→A");}
@@ -205,6 +207,7 @@ public:
         g.setColour(muted);g.drawText("COMPRESSOR    •    FIXED 10 MS LATENCY",18,getHeight()-20,getWidth()-36,16,juce::Justification::centredLeft);
     }
     void resized()override{
+        if (getWidth() <= 0 || getHeight() <= 0) return;
         auto r=getLocalBounds().reduced(16);auto head=r.removeFromTop(60);head.removeFromLeft(225);
         const int pw=std::max(100,head.getWidth()-250);
         preset.setBounds(head.removeFromLeft(pw).reduced(2,12));mode.setBounds(head.removeFromLeft(122).reduced(3,12));detector.setBounds(head.removeFromLeft(100).reduced(3,12));
@@ -214,7 +217,7 @@ public:
         a.setBounds(footer.removeFromLeft(35).reduced(2));b.setBounds(footer.removeFromLeft(35).reduced(2));copyA.setBounds(footer.removeFromLeft(105).reduced(2));
         for(int row=0;row<2;++row){
             auto line=r.removeFromTop(r.getHeight()/(2-row));int cols=row?6:7;
-            for(int c=0;c<cols;++c)knobs[(size_t)(row*7+c)]->setBounds(line.removeFromLeft(line.getWidth()/(cols-c)).reduced(3));
+            for(int c=0;c<cols;++c){auto bounds=line.removeFromLeft(line.getWidth()/(cols-c)).reduced(3);if(auto* k=knobs[(size_t)(row*7+c)].get())k->setBounds(bounds);}
         }
     }
 };
