@@ -1,0 +1,8 @@
+# SPECTRA — Nexus Studio
+Original minimum-phase parametric/dynamic EQ, version 0.1.
+## Build
+CMake 3.22+, Git, C++17 toolchain. Supply `-DJUCE_PATH=/path/to/JUCE` for local JUCE 8.0.4. CMake downloads JUCE otherwise. `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --config Release && ctest --test-dir build -C Release`. VST3 macOS/Windows, AU on Mac; macOS universal target.
+## User guide
+Load a preset, enable a band or double-click the plot to add one. Select the numbered node to change all band controls; drag to edit frequency/gain, mousewheel for Q, right-click a node to disable it. Plot shows actual input/output FFT spectra and nominal combined filter response; stereo routing-specific curves are not separated. Dynamic attenuation or boost is triggered by the band's bandpass detector. Use the Range sign to set downward or upward dynamics. Dynamic mode applies to bells/shelves. Band Solo isolates the selected frequency via bandpass. Auto Gain approximates level matching; turn off for strictly predictable static gain. The 25 presets configure four useful filters, editable across all 24 available bands.
+## Status
+DSP standalone tests run on Linux, 44.1/48/96/192 kHz, verify response and dynamic operation. GUI/DAW binaries depend on CI compilation and are not represented as locally validated. No linear-phase algorithm, resonant auto-suggestions, or multiselect in this first release; minimum phase filters only. Shelf shape Q is fixed. Curves and visual components are original. JUCE is licensed separately (AGPL/commercial; review distribution terms). This is an engineering prototype; compare in a DAW before production use.

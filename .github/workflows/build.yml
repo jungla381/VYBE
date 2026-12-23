@@ -1,36 +1,68 @@
-name: Compilar VYBE
-on: [push, workflow_dispatch]
+name: Nexus Studio Suite
+on:
+  push:
+    branches: [nexus-suite]
+  workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   build:
     strategy:
       fail-fast: false
       matrix:
+        plugin: [SPECTRA, KNOCK, VOX, PULSE]
         os: [macos-15, windows-2022]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-      - run: cmake --build build --config Release --parallel 3
-      - run: ctest --test-dir build -C Release --output-on-failure
-      - name: Cargar el VST3 como un DAW y empaquetar (macOS)
+      - name: Configure
+        run: cmake -S ${{ matrix.plugin }} -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Compile
+        run: cmake --build build --config Release --parallel 3
+      - name: DSP tests
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: Package and test macOS
         if: runner.os == 'macOS'
+        shell: bash
         run: |
-          "$(find build -name vybe_host_test -type f -perm +111 | head -1)" "$PWD/build/VYBE_artefacts/Release/VST3/VYBE.vst3"
+          set -euxo pipefail
+          name="${{ matrix.plugin }}"
+          vst="build/${name}_artefacts/Release/VST3/${name}.vst3"
+          au="build/${name}_artefacts/Release/AU/${name}.component"
+          codesign --force --deep --sign - "$vst"
+          codesign --force --deep --sign - "$au"
+          codesign --verify --deep --strict "$vst"
+          host=$(find build/nexus_host_test_artefacts -type f -name nexus_host_test | head -1)
+          "$host" "$PWD/$vst"
           mkdir -p dist
-          ditto build/VYBE_artefacts/Release/VST3/VYBE.vst3 dist/VYBE.vst3
-          ditto build/VYBE_artefacts/Release/AU/VYBE.component dist/VYBE.component
-          codesign --force --deep -s - dist/VYBE.vst3
-          codesign --force --deep -s - dist/VYBE.component
-          cd dist && zip -qry ../VYBE-macOS.zip .
-      - name: Cargar el VST3 como un DAW y empaquetar (Windows)
+          ditto "$vst" "dist/${name}.vst3"
+          ditto "$au" "dist/${name}.component"
+          (cd dist && ditto -c -k --sequesterRsrc --keepParent "${name}.vst3" "../${name}-VST3-macOS.zip" && ditto -c -k --sequesterRsrc --keepParent "${name}.component" "../${name}-AU-macOS.zip")
+      - name: Package and test Windows
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $exe = (Get-ChildItem build -Recurse -Filter vybe_host_test.exe | Select-Object -First 1).FullName
-          & $exe "$PWD\build\VYBE_artefacts\Release\VST3\VYBE.vst3"
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          Compress-Archive build\VYBE_artefacts\Release\VST3\VYBE.vst3 VYBE-Windows.zip
+          $name = "${{ matrix.plugin }}"
+          $vst = "build/${name}_artefacts/Release/VST3/${name}.vst3"
+          $hostExe = Get-ChildItem build/nexus_host_test_artefacts -Recurse -Filter nexus_host_test.exe | Select-Object -First 1
+          & $hostExe.FullName (Resolve-Path $vst).Path
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Compress-Archive -Path $vst -DestinationPath "${name}-VST3-Windows.zip"
       - uses: actions/upload-artifact@v4
         with:
-          name: VYBE-${{ runner.os }}
-          path: VYBE-*.zip
+          name: ${{ matrix.plugin }}-${{ runner.os }}
+          path: ${{ matrix.plugin }}-*-${{ runner.os }}.zip
+          if-no-files-found: error
+      - name: Source archive
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          name="${{ matrix.plugin }}"
+          (cd "$name" && zip -qr "../${name}-codigo.zip" .)
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'macOS'
+        with:
+          name: ${{ matrix.plugin }}-codigo
+          path: ${{ matrix.plugin }}-codigo.zip
+          if-no-files-found: error
