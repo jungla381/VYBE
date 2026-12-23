@@ -50,7 +50,7 @@ CorrectionState PitchCorrector::process (float hz, float dt, const CorrectionPar
         }
         // Humanize: corrección más lenta en notas sostenidas.
         const float sustain = std::clamp ((noteAge - 0.15f) / 0.25f, 0.0f, 1.0f);
-        const float tau = p.retuneMs * 0.001f / 2.0f + p.humanize * sustain * 0.6f;
+        const float tau = std::max(0.003f, p.retuneMs * 0.001f / 2.0f) + p.humanize * sustain * 0.6f;
         offset += onePoleCoef (dt, tau) * ((target - centre) * weight - offset);
 
         // Vibrato original: con retune 0 desaparece (efecto robótico).

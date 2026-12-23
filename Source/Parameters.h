@@ -33,8 +33,8 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     auto integer = [&] (const String& id, const String& name, int lo, int hi, int def)
     { layout.add (std::make_unique<AudioParameterInt> (ParameterID { id, 1 }, name, lo, hi, def)); };
 
-    number ("retune", "Retune Speed", 0.0f, 400.0f, 25.0f, "ms", 0.1f, 0.45f);
-    number ("humanize", "Humanize", 0.0f, 100.0f, 0.0f, "%");
+    number ("retune", "Retune Speed", 0.0f, 400.0f, 35.0f, "ms", 0.1f, 0.45f);
+    number ("humanize", "Humanize", 0.0f, 100.0f, 20.0f, "%");
     number ("flex", "Flex", 0.0f, 100.0f, 0.0f, "%");
     number ("amount", "Correction Amount", 0.0f, 100.0f, 100.0f, "%");
     number ("tracking", "Tracking", 0.0f, 100.0f, 50.0f, "%");

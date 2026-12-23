@@ -176,7 +176,7 @@ MainView::MainView (VybeAudioProcessor& p)
         tabs[(size_t) i].setButtonText (names[i]);
         button (tabs[(size_t) i], "Vista " + juce::String (names[i]), [this, i] { showTab (i); });
     }
-    combo (modeBox, "mode", "Natural, Creativo (cambios mas bruscos) o Baja latencia (voces desde 140 Hz)");
+    combo (modeBox, "mode", "Natural, Creativo o Baja latencia (voces desde 140 Hz). Cambiar en pausa.");
     combo (keyBox, "key", "Tonalidad");
     combo (scaleBox, "scale", "Escala o modo");
 
@@ -198,7 +198,7 @@ MainView::MainView (VybeAudioProcessor& p)
     const K knobs[] = {
         { "retune", "RETUNE SPEED", "Tiempo de correccion. 0 ms = efecto robotico", " ms" },
         { "humanize", "HUMANIZE", "Suaviza la correccion en notas largas", " %" },
-        { "flex", "FLEX", "Respeta las desviaciones expresivas amplias", " %" },
+        { "flex", "FLEX TUNE", "Respeta las desviaciones expresivas amplias", " %" },
         { "amount", "AMOUNT", "Intensidad de la correccion", " %" },
         { "tracking", "TRACKING", "Sensibilidad del detector. Bajalo si hay ruido", " %" },
         { "formant", "FORMANT", "Desplaza el timbre sin cambiar la nota", " st" },
@@ -273,7 +273,7 @@ void MainView::showTab (int t)
     for (int i = 0; i < 4; ++i) tabs[(size_t) i].setToggleState (i == t, juce::dontSendNotification);
     for (auto* c : std::initializer_list<juce::Component*> { &keyBox, &scaleBox, &detect, &apply, &midi, &preserve, &keyResult, &scope, &noteSelector })
         c->setVisible (t == 0);
-    for (auto* k : autoKnobs) k->setVisible (t == 0);
+    for (int i=0;i<autoKnobs.size();++i) autoKnobs[i]->setVisible(t==0 && i<3);
     for (auto* c : std::initializer_list<juce::Component*> { &graph, &capture, &selectTool, &drawTool, &eraseTool, &undo, &redo, &correct,
                                                              &revert, &graphOn, &zoomIn, &zoomOut, &clear, &vibratoEdit, &transitionEdit,
                                                              &vibratoLabel, &transitionLabel })
@@ -300,9 +300,9 @@ void MainView::resized()
     scope.setBounds (20, 158, 850, 230);
     noteSelector.setBounds (20, 398, 850, 86);
     // Retune destacado; el resto en dos filas.
-    autoKnobs[0]->setBounds (20, 500, 190, 150);
-    for (int i = 1; i < autoKnobs.size(); ++i)
-        autoKnobs[i]->setBounds (220 + (i - 1) * 98, 520, 94, 118);
+    autoKnobs[0]->setBounds(160, 495, 220, 160);
+    autoKnobs[2]->setBounds(450, 495, 220, 160);
+    autoKnobs[1]->setBounds(740, 495, 220, 160);
 
     int x = 20;
     auto place = [&x] (juce::Component& c, int w) { c.setBounds (x, 114, w, 28); x += w + 6; };
@@ -450,7 +450,7 @@ void MainView::paint (juce::Graphics& g)
                 + "    Desviacion: " + (n >= 0 ? juce::String (juce::roundToInt (cents)) + " cents" : juce::String ("--")),
                 640, 680, 300, 20, juce::Justification::left);
     g.setColour (dim);
-    g.drawText ("VYBE 0.1", 1000, 680, 100, 20, juce::Justification::right);
+    g.drawText ("VYBE 0.2 SMOOTH", 1000, 680, 100, 20, juce::Justification::right);
 }
 
 VybeAudioProcessorEditor::VybeAudioProcessorEditor (VybeAudioProcessor& p) : AudioProcessorEditor (p)

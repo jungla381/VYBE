@@ -1,4 +1,4 @@
-name: Compilar VYBE
+name: Compilar VYBE Smooth
 on: [push, workflow_dispatch]
 jobs:
   build:
@@ -15,22 +15,23 @@ jobs:
       - name: Cargar el VST3 como un DAW y empaquetar (macOS)
         if: runner.os == 'macOS'
         run: |
-          "$(find build -name vybe_host_test -type f -perm +111 | head -1)" "$PWD/build/VYBE_artefacts/Release/VST3/VYBE.vst3"
+          codesign --force --deep -s - "build/VYBE_artefacts/Release/VST3/VYBE Smooth.vst3"
+          "$(find build -name vybe_host_test -type f -perm +111 | head -1)" "$PWD/build/VYBE_artefacts/Release/VST3/VYBE Smooth.vst3"
           mkdir -p dist
-          ditto build/VYBE_artefacts/Release/VST3/VYBE.vst3 dist/VYBE.vst3
-          ditto build/VYBE_artefacts/Release/AU/VYBE.component dist/VYBE.component
-          codesign --force --deep -s - dist/VYBE.vst3
-          codesign --force --deep -s - dist/VYBE.component
-          cd dist && zip -qry ../VYBE-macOS.zip .
+          ditto "build/VYBE_artefacts/Release/VST3/VYBE Smooth.vst3" dist/"VYBE Smooth.vst3"
+          ditto "build/VYBE_artefacts/Release/AU/VYBE Smooth.component" dist/"VYBE Smooth.component"
+          codesign --force --deep -s - dist/"VYBE Smooth.vst3"
+          codesign --force --deep -s - dist/"VYBE Smooth.component"
+          cd dist && zip -qry ../VYBE-Smooth-macOS.zip .
       - name: Cargar el VST3 como un DAW y empaquetar (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $exe = (Get-ChildItem build -Recurse -Filter vybe_host_test.exe | Select-Object -First 1).FullName
-          & $exe "$PWD\build\VYBE_artefacts\Release\VST3\VYBE.vst3"
+          & $exe "$PWD\build\VYBE_artefacts\Release\VST3\VYBE Smooth.vst3"
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          Compress-Archive build\VYBE_artefacts\Release\VST3\VYBE.vst3 VYBE-Windows.zip
+          Compress-Archive "build\VYBE_artefacts\Release\VST3\VYBE Smooth.vst3" VYBE-Smooth-Windows.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: VYBE-${{ runner.os }}
+          name: VYBE-Smooth-${{ runner.os }}
           path: VYBE-*.zip

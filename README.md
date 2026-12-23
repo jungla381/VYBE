@@ -81,3 +81,15 @@ Para grabar monitorizando, usa Baja latencia (detecta voces a partir de unos 140
     Tests/        pruebas        Presets/  presets exportados
     Docs/         manual         scripts/  compilación
 La interfaz y el logotipo se dibujan con vectores en el código; no hay imágenes externas.
+
+## VYBE Smooth 0.2 — versión de prueba independiente
+La identidad VST3/AU es distinta para poder comparar con VYBE 0.1 sin sustituirlo.
+La versión Smooth prioriza la continuidad de las transiciones: espera al análisis
+centrado antes de colocar marcas, mantiene el reloj de síntesis sin realineaciones
+bruscas, normaliza el solapamiento y aplica una transición mínima de 3 ms incluso
+con Retune en cero. La vista AUTO destaca Retune Speed, Flex Tune y Humanize.
+Latencia natural: 60 ms (compensada por el DAW); baja latencia: 30 ms, no recomendada
+para voces graves. Las transposiciones extremas conservan el tratamiento anterior.
+Incluye una regresión de continuidad en frases sintéticas con cambios de nota.
+No equivale a una validación auditiva sobre voces reales ni a una certificación
+comercial. Antes de vender, probar voces reales de distintas tesituras y anfitriones.

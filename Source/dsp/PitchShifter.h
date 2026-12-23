@@ -49,23 +49,26 @@ public:
         {
             const auto* m = marks.find (synth, (double) now,
                                         FormantProcessor::ratioFor (formantShift, preserve, lastRatio));
-            if (m == nullptr || synth - m->period > (double) outTime + 2.0) break;
+            // Schedule early enough even when the next period suddenly grows.
+            if (m == nullptr || synth > (double)outTime + lookahead / 4.2) break;
 
             const bool voiced = m->voiced;
             const float ratio = voiced ? (float) ratioAt (m->pos - 0.5 * m->period) : 1.0f;
             lastRatio = ratio;
             const float formant = voiced ? FormantProcessor::ratioFor (formantShift, preserve, ratio) : 1.0f;
-            if (voiced && ! wasVoiced) synth = m->pos;       // realinear fase al volver la voz
+            // Keep the synthesis clock continuous through all note/voicing transitions.
             wasVoiced = voiced;
             // Sin cambio de tono, las marcas de síntesis coinciden con las de análisis.
-            if (voiced && std::abs (ratio - 1.0f) < 0.001f && std::abs (synth - m->pos) < 0.5 * m->period)
-                synth = m->pos;
+            
             const double centre = voiced ? m->pos : synth;   // sin tono: copia exacta
             FormantProcessor::addGrain (in, out, weight, centre, synth, m->period, formant, outTime);
             synth += (double) m->period / ratio;
             if (synth < (double) outTime - lookahead) synth = (double) outTime;
         }
-        const float y = out[outTime] / std::max (1.0f, weight[outTime]);
+        const float w = weight[outTime];
+        const float safe = std::clamp(w / 0.08f, 0.0f, 1.0f);
+        const float y = lastRatio < 0.65f ? out[outTime]/std::max(1.0f,w) : in[outTime]*(1.0f-safe) + out[outTime]/std::max(0.08f,w);
+        // Normalized overlap-add: no amplitude pumping when grain density changes.
         out[outTime] = 0.0f;
         weight[outTime] = 0.0f;
         return y;

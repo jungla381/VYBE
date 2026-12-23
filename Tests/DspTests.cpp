@@ -312,6 +312,32 @@ int main()
         check (std::sqrt (energy / 24000) > 0.02, "mono: armonia a la derecha audible", std::sqrt (energy / 24000));
     }
 
+    // Regression: a continuous-phase phrase through rapid note transitions.
+    // The old engine produced isolated discontinuities >10x the input derivative.
+    for(double sr: {48000.0,96000.0}) {
+        const double notes[]={107.3,146.8,130.3,195.1,164.5,223.1,182.5,112.2};
+        std::vector<float> phrase((size_t)(sr*4));
+        double phase=0;
+        for(size_t i=0;i<phrase.size();++i) {
+            double t=i/sr,u=t/.5, f=u-std::floor(u),a=std::min(1.0,f/.026/.5); a=a*a*(3-2*a);
+            int k=std::min(7,int(u));
+            double hz=notes[k]*a+(k?notes[k-1]:notes[k])*(1-a);
+            hz*=std::pow(2.,.20*std::sin(2*kPi*5.2*t)/12);phase+=hz/sr;
+            phrase[i]=.3f*(float)std::sin(2*kPi*phase);
+        }
+        for(float ret:{0.f,12.f,35.f}){
+            auto p=hard();p.correction.retuneMs=ret;p.correction.scaleMask=ScaleEngine::maskFor(0,0);
+            auto y=run(sr,phrase,p);
+            const int lat=VybeEngine::latencyFor(sr,Mode::natural);
+            double inStep=0,outStep=0;
+            for(size_t i=(size_t)lat+1;i<y.size();++i){
+                inStep=std::max(inStep,(double)std::abs(phrase[i-lat]-phrase[i-lat-1]));
+                outStep=std::max(outStep,(double)std::abs(y[i]-y[i-1]));
+            }
+            check(outStep < 2*inStep,"transiciones continuas, "+std::to_string((int)sr)+" Hz, retune "+std::to_string((int)ret),outStep/inStep);
+        }
+    }
+
     std::puts ("== CPU (porcentaje de tiempo real, un nucleo)");
     for (double sr : { 48000.0, 192000.0 })
         for (int voices : { 0, 4 })

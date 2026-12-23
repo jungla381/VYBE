@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.22)
 # macOS: binario universal (Intel + Apple Silicon). Debe definirse antes de project().
 set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Arquitecturas macOS")
 set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "macOS minimo")
-project(VYBE VERSION 0.1.0 LANGUAGES C CXX)
+project(VYBE VERSION 0.2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -51,11 +51,11 @@ endif()
 
 juce_add_plugin(VYBE
   COMPANY_NAME "NEXUS STUDIO"
-  BUNDLE_ID com.nexusstudio.vybe
+  BUNDLE_ID com.nexusstudio.vybesmooth
   PLUGIN_MANUFACTURER_CODE Nxst
-  PLUGIN_CODE Vybe
+  PLUGIN_CODE Vysm
   FORMATS ${VYBE_FORMATS}
-  PRODUCT_NAME "VYBE"
+  PRODUCT_NAME "VYBE Smooth"
   IS_SYNTH FALSE
   NEEDS_MIDI_INPUT TRUE
   AU_MAIN_TYPE kAudioUnitType_MusicEffect

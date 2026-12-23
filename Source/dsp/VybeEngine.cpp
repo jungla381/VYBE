@@ -6,7 +6,7 @@ static float minHzFor (Mode m) { return m == Mode::lowLatency ? 140.0f : 70.0f; 
 
 int VybeEngine::latencyFor (double sampleRate, Mode m)
 {
-    return (int) std::ceil (sampleRate * 2.2 / minHzFor (m));
+    return (int) std::ceil (sampleRate * 4.2 / minHzFor (m));
 }
 
 void VybeEngine::prepare (double sampleRate, Mode m)
@@ -32,6 +32,7 @@ void VybeEngine::reset()
     now = 0; hopCount = 0; numFrames = 0; trackCount = 0;
     voicedMix = voicedTarget = 0.0f;
     mixSmooth = -1.0f; listenSmooth = 0.0f;
+    effectMix=-1;
 }
 
 void VybeEngine::analyse (const EngineParams& p, GraphFn graph, void* context)
@@ -56,20 +57,18 @@ void VybeEngine::placeMarks()
     {
         if (trackCount == 0) return;
         const double prevPos = marks.empty() ? 0.0 : marks.last().pos;
-        // Punto de análisis más cercano a la posición de la próxima marca.
-        const int64_t n = std::min<int64_t> (trackCount, kTrack);
-        TrackPoint tp = track[(size_t) ((trackCount - 1) % kTrack)];
-        for (int64_t i = 1; i < n; ++i)
-        {
-            const auto& c = track[(size_t) ((trackCount - 1 - i) % kTrack)];
-            if (std::abs ((double) c.time - prevPos) > std::abs ((double) tp.time - prevPos)) break;
-            tp = c;
-        }
-        const bool voiced = tp.hz > 0.0f;
-        const float period = voiced ? (float) (sr / tp.hz) : (float) (sr * 0.005);
-        if (prevPos + period * 1.7 > (double) now) return;
-        if (marks.empty()) marks.add ({ (double) period, period, false });
-        else               marks.add (nextMark (input, marks.last(), period, voiced));
+        const auto& newest = track[(size_t)((trackCount-1)%kTrack)];
+        // Never extrapolate pitch across a note transition: wait for centred analysis
+        // and for a complete waveform segment before placing the next mark.
+        float hz = 0.0f, ratio = 1.0f;
+        controlAt(prevPos, hz, ratio);
+        float period = hz > 0 ? (float)(sr/hz) : (float)(sr*0.005);
+        controlAt(prevPos+period, hz, ratio);
+        const bool voiced = hz > 0.0f;
+        period = voiced ? (float)(sr/hz) : (float)(sr*0.005);
+        if (prevPos + period > newest.time || prevPos + period*2.0 + 4 > now) return;
+        if (marks.empty()) marks.add({(double)period,period,false});
+        else marks.add(nextMark(input,marks.last(),period,voiced));
     }
 }
 
@@ -83,13 +82,15 @@ void VybeEngine::controlAt (double when, float& hz, float& ratio) const
     {
         const auto& c = track[(size_t) ((trackCount - 1 - k) % kTrack)];
         hz = c.hz;
-        if (c.hz > 0.0f) ratio = c.ratio;
+        ratio = c.hz > 0.0f ? c.ratio : 1.0f;
         if ((double) c.time <= when)
         {
             if (haveNewer && c.hz > 0.0f && newer.hz > 0.0f)
             {
                 const float a = (float) ((when - (double) c.time) / (double) (newer.time - c.time));
-                ratio += std::clamp (a, 0.0f, 1.0f) * (newer.ratio - c.ratio);
+                const float alpha = std::clamp(a,0.0f,1.0f);
+                ratio = c.ratio + alpha*(newer.ratio-c.ratio);
+                hz = c.hz + alpha*(newer.hz-c.hz);
             }
             return;
         }
@@ -102,8 +103,9 @@ void VybeEngine::process (float* left, float* right, int numSamples, const Engin
 {
     numFrames = 0;
     const float dt = 1.0f / (float) sr;
-    const float voicedCoef = onePoleCoef (dt, mode == Mode::creative ? 0.002f : 0.005f);
+    const float voicedCoef = onePoleCoef (dt, mode == Mode::creative ? 0.004f : 0.009f);
     const float gainCoef = onePoleCoef (dt, 0.01f);
+
     if (mixSmooth < 0.0f) mixSmooth = p.mix;
 
     for (int i = 0; i < numSamples; ++i)
@@ -138,7 +140,10 @@ void VybeEngine::process (float* left, float* right, int numSamples, const Engin
                                                 p.formant, p.preserveFormants, latency);
             const float dryMono = input[outTime];
             // Consonantes, respiraciones y ruido pasan sin procesar.
-            const float wet = dryMono + voicedMix * (shifted - dryMono);
+            const bool neutral = p.correction.amount <= 0.0001f && std::abs(p.correction.transpose)<0.0001f && std::abs(p.formant)<0.0001f && p.correction.vibDepth<=0.0001f && graph==nullptr;
+            if(effectMix < 0) effectMix=neutral?0.0f:1.0f;
+            effectMix += gainCoef*((neutral?0.0f:1.0f)-effectMix);
+            const float wet = dryMono + voicedMix * effectMix * (shifted - dryMono);
             hl = 0.0f; hr = 0.0f;
             harmony.process (input, marks, outTime, now, p.formant, p.preserveFormants,
                              latency, voicedMix, hl, hr);

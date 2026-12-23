@@ -64,6 +64,7 @@ private:
     std::array<TrackPoint, kTrack> track {};
     int64_t trackCount = 0;
     std::array<Frame, kMaxFrames> frames {};
+    float effectMix=-1;
     float voicedMix = 0.0f, voicedTarget = 0.0f, mixSmooth = 1.0f, listenSmooth = 0.0f;
 };
 }
